@@ -114,6 +114,8 @@ body.shopping #main{max-width:760px;margin:0 auto;padding-bottom:120px}
 .shopfoot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;gap:10px;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.06)}
 .shopfoot>div{text-align:center}.shopfoot .cap{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.shopfoot b{font-size:18px}
 .mvph img{max-width:160px;max-height:120px;border-radius:10px;margin-top:6px;object-fit:cover}
+.stepper{display:inline-flex;align-items:center;gap:8px;margin:8px 0}.stepper input{width:90px;text-align:center;font:inherit;font-size:20px;font-weight:700;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}.stepper .btn{width:46px;height:46px;font-size:22px;padding:0}
+.sli .got{color:var(--orange);font-weight:600}
 .vsel{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:150px;margin-left:8px}
 .vadd{border-style:dashed!important;cursor:pointer;justify-content:center;text-align:center}.vadd .vimg{font-size:34px}.vmine{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
 .mvf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);margin-bottom:10px}.mvf input,.mvf select{font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.mvrow{display:flex;gap:10px;flex-wrap:wrap}.mvrow label{flex:1;min-width:110px}
@@ -8884,14 +8886,14 @@ const KEY="family-menu-v1";
 let S=load();
 function load(){
   let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
+  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},stock:{},got:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.17.3";
+const SCHEMA=4,APP_VER="1.18.0";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -8989,9 +8991,9 @@ function shopping(){
     for(const [ing,q] of EXTRAS[id].items){need[ing]=need[ing]||{q:0,rs:new Set()};need[ing].q+=q;need[ing].rs.add("➕ "+EXTRAS[id].short)}}
   const items=[];let total=0;
   for(const [k,v] of Object.entries(need)){
-    const c=C[k];const packs=((c.kg&&!c.bag)||c.wv)?Math.max(0.1,Math.ceil(v.q/c.pack*10-1e-6)/10):Math.max(1,Math.ceil(v.q/c.pack-1e-6));
-    const home=!!S.pantry[k];const cost=home?0:packs*price(k);
-    total+=cost;items.push({k,c,q:v.q,packs,cost,home,rs:[...v.rs]});
+    const c=C[k];const raw=v.q,st=Math.max(0,(S.stock||{})[k]||0),fromStock=Math.min(st,raw);v.q=raw-fromStock;const packs=((c.kg&&!c.bag)||c.wv)?Math.max(0.1,Math.ceil(v.q/c.pack*10-1e-6)/10):Math.max(1,Math.ceil(v.q/c.pack-1e-6));
+    const home=!!S.pantry[k]||v.q<=1e-6;const cost=home?0:packs*price(k);
+    total+=cost;items.push({k,c,q:v.q,raw,fromStock,packs,cost,home,rs:[...v.rs]});
   }
   const others=Object.entries(other).map(([t,rs])=>({k:"t:"+t,t,rs:[...rs],home:!!S.pantry["t:"+t]}));
   const custom=(S.custom||[]).map(c=>({k:"c:"+c.id,t:c.t,price:c.price||0,id:c.id}));
@@ -9360,6 +9362,10 @@ function regulars(){ // что покупается почти каждую не
 function myAlias(a){const n=normArt(a);const f=n.split(" ").find(w=>w.length>=5);return [...new Set([n,f].filter(x=>x&&x.length>=4))]}
 for(const [k,c] of Object.entries(S.myItems||{}))if(!ALIAS[k]||!ALIAS[k].length)ALIAS[k]=myAlias(c.migros);
 
+// ---------- запасы дома: сколько товара осталось сверх нужного (S.stock[k] в единицах продукта: г, мл или шт) ----------
+function buyUnit(c){if((c.kg&&!c.bag)||c.wv)return {u:"кг",f:c.pack,step:0.1};if(c.unit==="pcs"&&c.pack===1)return {u:"шт",f:1,step:1};return {u:"уп.",f:c.pack,step:1}}
+function stockText(k,q){const c=C[k];if(!c)return "";if(c.unit==="pcs"){const g=q*(c.gw||c.g_per_unit||0);return c.kg&&g?`≈ ${(g/1000).toFixed(1).replace(".",",")} кг (${Math.max(1,Math.round(q))} шт)`:`${Math.round(q*2)/2} шт`}return fmtQty(q,c.unit)}
+
 // ---------- фото пользователя ----------
 const PKEY="family-menu-photos";
 let PH={};try{PH=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){}
@@ -9590,7 +9596,7 @@ function vList(){
       const ck=!!S.checked[i.k];
       h+=`<div class="li ${ck?"done":""}" data-k="${i.k}" onclick="S.checked['${i.k}']=!S.checked['${i.k}'];save();render()">
       <span class="box">${ck?"✓":""}</span>${emoBtn(i.k)}
-      <div class="n"><div class="t">${esc(i.c.name)} <span class="de">(${esc(deName(i.c))})</span> <span class="qty">${fmtQty(i.q,i.c.unit)}</span></div><div class="m">${esc(i.c.migros)} · ${((i.c.kg&&!i.c.bag)||i.c.wv)?`≈ ${String(i.packs).replace(".",",")} кг по ${chf(price(i.k))}/кг`:`${i.packs} × ${i.c.pack_label}`} <a class="plink noprint" title="Открыть товар на migros.ch" onclick="event.stopPropagation();openLink(itemUrl('${i.k}'))">↗</a></div>
+      <div class="n"><div class="t">${esc(i.c.name)} <span class="de">(${esc(deName(i.c))})</span> <span class="qty">${fmtQty(i.q,i.c.unit)}</span></div><div class="m">${esc(i.c.migros)} · ${((i.c.kg&&!i.c.bag)||i.c.wv)?`≈ ${String(i.packs).replace(".",",")} кг по ${chf(price(i.k))}/кг`:`${i.packs} × ${i.c.pack_label}`}${i.fromStock>1e-6?` · 🏠 дома ${stockText(i.k,i.fromStock)}`:""} <a class="plink noprint" title="Открыть товар на migros.ch" onclick="event.stopPropagation();openLink(itemUrl('${i.k}'))">↗</a></div>
       <div class="chips">${i.rs.map(r=>`<span class="chip">${esc(r)}</span>`).join("")}</div></div>
       <div class="p">${chf(i.cost)}</div><button class="btn small ghost noprint" title="Уже есть дома" onclick="event.stopPropagation();S.pantry['${i.k}']=1;save();render()">🏠</button></div>`;
     }h+=`</div>`}
@@ -9600,8 +9606,12 @@ function vList(){
   const inList=new Set(items.map(i=>i.k).concat(custom.map(c=>c.t)));
   const regs=regulars().filter(o=>{const mk=S.rmap[o.a]||(!RBAD.test(o.a)&&aliasKey(o.a));return !inList.has(o.a)&&!(mk&&inList.has(mk))}).slice(0,12);
   h+=`</div><div class="noprint side">${regs.length?`<div class="card"><div class="ah"><span>🔁 Вы обычно покупаете</span></div><p class="muted small">По вашим чекам: почти каждую неделю за последние 2 месяца.</p>${regs.map(o=>`<div class="li small"><div class="n">${esc(o.a)}<div class="m">${o.wk} из 8 недель · ${o.w?chf(o.price)+"/кг":chf(o.price)}</div></div><button class="btn small" onclick="addRegular(${esc(JSON.stringify(o.a)).replace(/"/g,"&quot;")},${o.w?0:r2(o.price)})">+</button></div>`).join("")}</div>`:""}<div class="card"><div class="ah"><span>🏠 Есть дома</span></div>`;
-  const home=items.filter(i=>i.home).map(i=>({k:i.k,e:i.c.emoji,n:i.c.name})).concat(others.filter(o=>o.home).map(o=>({k:o.k,e:"🛍️",n:o.t})));
-  h+=home.length?home.map(i=>`<div class="li small"><span class="emo">${i.e}</span><div class="n">${esc(i.n)}</div><button class="btn small" onclick="delete S.pantry['${esc(i.k)}'];save();render()">купить</button></div>`).join(""):`<p class="muted">Нажмите 🏠 у продукта, который уже есть дома (масло, мука, специи), и он не попадёт в список.</p>`;
+  const stk=Object.entries(S.stock||{}).filter(([k,q])=>C[k]&&q>1e-6).sort((x,y)=>C[x[0]].name.localeCompare(C[y[0]].name));
+  const flags=items.filter(i=>S.pantry[i.k]).map(i=>({k:i.k,e:i.c.emoji,n:i.c.name})).concat(others.filter(o=>o.home).map(o=>({k:o.k,e:"🛍️",n:o.t})));
+  const need=k=>{const i=items.find(x=>x.k===k);return i?i.raw:0};
+  h+=stk.map(([k,q])=>{const c=C[k],nd=need(k);return `<div class="li small"><span class="emo">${c.emoji}</span><div class="n">${esc(c.name)}<div class="m"><b>${stockText(k,q)}</b>${nd&&q>=nd-1e-6&&!S.checked[k]?" · хватит на это меню":""}</div></div><button class="btn small ghost" title="Изменить количество" onclick="openStock('${k}')">✎</button></div>`}).join("")
+   +flags.map(i=>`<div class="li small"><span class="emo">${i.e}</span><div class="n">${esc(i.n)}<div class="m">есть, без счёта</div></div><button class="btn small" onclick="delete S.pantry['${esc(i.k)}'];save();render()">купить</button></div>`).join("")
+   +(!stk.length&&!flags.length?`<p class="muted">Нажмите 🏠 у продукта, который уже есть дома (масло, мука, специи), и он не попадёт в список. Остатки после покупок (например, лишний кило бананов) появятся здесь сами.</p>`:"");
   return h+`</div><div class="card total"><div class="cap">Итого</div><div data-num="total" class="big">${chf(total)}</div><div class="muted">${S.range?esc(rangeLabel())+" · ":""}цель ${chf(bud())} · максимум ${chf(budMax())}</div></div></div></div>`;
 }
 function customCard(custom){
@@ -9999,19 +10009,21 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 function startShop(){const sh=shopping();S.shop={on:true,at:Date.now(),plan:r2(sh.items.filter(i=>!i.home).reduce((s,i)=>s+i.cost,0)+sh.custom.reduce((s,c)=>s+c.price,0))};
   S.tab="list";save();keepAwake(true);window.scrollTo(0,0);render()}
 function pauseShop(){S.shop.on=false;save();keepAwake(false);render()}
-function shopTap(k){S.checked[k]=!S.checked[k];save();if(navigator.vibrate&&S.checked[k])navigator.vibrate(15);render()}
+function shopTap(k){S.checked[k]=!S.checked[k];if(!S.checked[k]&&S.got)delete S.got[k];save();if(navigator.vibrate&&S.checked[k])navigator.vibrate(15);render()}
+function gotAmt(i){const g=(S.got||{})[i.k];return g!=null?g:i.packs}
+function gotCost(i){const g=(S.got||{})[i.k];return g!=null?g*price(i.k):i.cost}
 function vShop(){const {items,others,custom}=shopping();
   const buy=items.filter(i=>!i.home),ot=others.filter(o=>!o.home);
   const all=buy.length+custom.length+ot.length,got=buy.filter(i=>S.checked[i.k]).length+custom.filter(c=>S.checked[c.k]).length+ot.filter(o=>S.checked[o.k]).length;
-  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
+  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+gotCost(i),0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
   const left=buy.filter(i=>!S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>!S.checked[c.k]).reduce((s,c)=>s+c.price,0);
   const order=["Овощи и фрукты","Мясо и рыба","Молочное и яйца","Хлеб","Бакалея","Заморозка"];const by={};buy.forEach(i=>(by[i.c.aisle]=by[i.c.aisle]||[]).push(i));
   const qtyTxt=i=>((i.c.kg&&!i.c.bag)||i.c.wv)?`≈ ${String(i.packs).replace(".",",")} кг`:`${i.packs} × ${i.c.pack_label}`;
   let h=`<div class="shophead"><button class="btn small ghost" onclick="pauseShop()">← Подготовка</button><div class="sh-t"><b>🛒 В магазине</b><span class="muted">${got} из ${all}</span></div><button class="btn small primary" onclick="finishShop()">Завершить</button></div>
   <div class="bar thin"><i style="width:${all?got/all*100:0}%"></i></div>`;
-  const row=i=>{const ck=!!S.checked[i.k];return `<div class="sli ${ck?"done":""}" data-k="${i.k}" onclick="shopTap('${i.k}')"><span class="box">${ck?"✓":""}</span>${emoBtn(i.k)}
-    <div class="n"><div class="t">${esc(i.c.name)} <b class="qty">${qtyTxt(i)}</b></div><div class="m">${esc(i.c.migros)}${i.c.kg||i.c.wv?"":" · "+esc(fmtQty(i.q,i.c.unit))}</div></div>
-    <div class="p">${chf(i.cost)}</div><button class="btn small ghost" title="Взял другой товар" onclick="event.stopPropagation();openVariants('${i.k}')">⇄</button></div>`};
+  const row=i=>{const ck=!!S.checked[i.k];const g=(S.got||{})[i.k],bu=buyUnit(i.c);return `<div class="sli ${ck?"done":""}" data-k="${i.k}" onclick="shopTap('${i.k}')"><span class="box">${ck?"✓":""}</span>${emoBtn(i.k)}
+    <div class="n"><div class="t">${esc(i.c.name)} <b class="qty">${qtyTxt(i)}${g!=null?` <span class="got">· взяли ${String(g).replace(".",",")} ${bu.u}</span>`:""}</b></div><div class="m">${esc(i.c.migros)}${i.c.kg||i.c.wv?"":" · "+esc(fmtQty(i.q,i.c.unit))}${i.fromStock>1e-6?` · 🏠 дома ${stockText(i.k,i.fromStock)}`:""}</div></div>
+    <div class="p">${chf(gotCost(i))}</div><button class="btn small ghost" title="Сколько взяли" onclick="event.stopPropagation();openGot('${i.k}')">±</button><button class="btn small ghost" title="Взял другой товар" onclick="event.stopPropagation();openVariants('${i.k}')">⇄</button></div>`};
   const rest=[],done=[];
   for(const a of order){if(!by[a])continue;const todo=by[a].filter(i=>!S.checked[i.k]).sort((x,y)=>x.c.name.localeCompare(y.c.name));
     if(todo.length)rest.push(`<div class="sa">${AISLE_ICON[a]} ${a}</div>`+todo.map(row).join(""));done.push(...by[a].filter(i=>S.checked[i.k]))}
@@ -10024,7 +10036,7 @@ function vShop(){const {items,others,custom}=shopping();
   h+=`<div class="shopfoot"><div><div class="cap">В корзине</div><b data-num="spent">${chf(spent)}</b></div><div><div class="cap">Осталось взять</div><b>${chf(left)}</b></div><div><div class="cap">План</div><b>${chf(S.shop.plan||0)}</b></div></div>`;
   return h}
 function finishShop(){const {items,custom,others}=shopping();const buy=items.filter(i=>!i.home);
-  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
+  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+gotCost(i),0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
   const miss=buy.filter(i=>!S.checked[i.k]);const mins=S.shop?Math.round((Date.now()-S.shop.at)/60000):0;
   openM(`<div class="dlgpad"><div class="dlghead"><h2>🧾 Итог покупок</h2><button class="close" onclick="closeM()">×</button></div>
   <p>В корзине по ценам приложения: <b>${chf(spent)}</b> из плана ${chf(S.shop&&S.shop.plan||0)}${mins?` · ${mins} мин в магазине`:""}.</p>
@@ -10032,12 +10044,31 @@ function finishShop(){const {items,custom,others}=shopping();const buy=items.fil
   <p class="muted small">Загрузите PDF-чек из приложения Migros, чтобы уточнить цены и добавить новые варианты товаров.</p>
   <div class="afgo"><button class="btn" onclick="endShop(true)">📄 Загрузить чек</button><button class="btn primary" onclick="endShop(false)">Готово</button></div></div>`)}
 function endShop(rc){document.querySelectorAll("#dlg input[data-home]").forEach(e=>{if(e.checked)S.pantry[e.dataset.home]=1});
+  // запасы: то, что взяли из дома под это меню, списываем; купленное сверх нужного остаётся дома
+  S.stock=S.stock||{};const {items}=shopping();
+  for(const i of items){let st=(S.stock[i.k]||0)-i.fromStock;
+    if(S.checked[i.k]&&!S.pantry[i.k]){const bought=gotAmt(i)*buyUnit(i.c).f;st+=bought-i.q}
+    if(st>1e-6)S.stock[i.k]=Math.round(st*1000)/1000;else delete S.stock[i.k]}
+  S.got={};
   S.lastShop={at:Date.now(),plan:S.shop&&S.shop.plan};S.shop=null;save();keepAwake(false);closeM();render();if(rc)setTimeout(pickReceipts,250)}
 if(S.shop&&S.shop.on)keepAwake(true);
 // фото для своего варианта: уменьшаем до 360 px, чтобы влезало в память браузера
 function shrinkPhoto(file){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);
   img.onload=()=>{const m=360,sc=Math.min(1,m/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
     cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL("image/jpeg",0.72))};img.onerror=rej;img.src=u})}
+
+// сколько взяли на самом деле (в магазине) и сколько есть дома
+function stepper(id,val,step){return `<div class="stepper"><button class="btn" onclick="const e=document.getElementById('${id}');e.value=Math.max(0,Math.round((parseFloat(e.value||0)-${step})*10)/10)">−</button><input id="${id}" type="number" step="${step}" min="0" value="${val}"><button class="btn" onclick="const e=document.getElementById('${id}');e.value=Math.round((parseFloat(e.value||0)+${step})*10)/10">+</button></div>`}
+function openGot(k){const i=shopping().items.find(x=>x.k===k);if(!i)return;const bu=buyUnit(i.c);const cur=gotAmt(i);
+  openM(`<div class="dlgpad"><div class="dlghead"><h2>${i.c.emoji} ${esc(i.c.name)}: сколько взяли</h2><button class="close" onclick="closeM()">×</button></div>
+  <p class="muted">По списку нужно ${String(i.packs).replace(".",",")} ${bu.u}${bu.u==="уп."?` (${esc(i.c.pack_label)})`:""}. Если взяли больше, остаток запишется в «Есть дома» и вычтется из следующего списка.</p>
+  ${stepper("gotv",cur,bu.step)}<span class="muted"> ${bu.u}</span>
+  <div class="afgo"><button class="btn" onclick="closeM()">Отмена</button><button class="btn primary" onclick="S.got=S.got||{};S.got['${k}']=Math.max(0,parseFloat(document.getElementById('gotv').value)||0);S.checked['${k}']=S.got['${k}']>0;save();closeM();render()">Готово</button></div></div>`)}
+function openStock(k){const c=C[k];const bu=buyUnit(c);const cur=Math.round(((S.stock||{})[k]||0)/bu.f*10)/10;
+  openM(`<div class="dlgpad"><div class="dlghead"><h2>${c.emoji} ${esc(c.name)}: сколько дома</h2><button class="close" onclick="closeM()">×</button></div>
+  <p class="muted">Сейчас: ${stockText(k,(S.stock||{})[k]||0)}${bu.u==="уп."?` · 1 уп. = ${esc(c.pack_label)}`:""}.</p>
+  ${stepper("stv",cur,bu.step)}<span class="muted"> ${bu.u}</span>
+  <div class="afgo"><button class="btn" onclick="delete S.stock['${k}'];save();closeM();render()">Закончилось</button><button class="btn primary" onclick="const v=parseFloat(document.getElementById('stv').value)||0;S.stock=S.stock||{};if(v>0)S.stock['${k}']=v*${bu.f};else delete S.stock['${k}'];save();closeM();render()">Сохранить</button></div></div>`)}
 
 </script>
 </body>

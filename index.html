@@ -8860,7 +8860,7 @@ Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=3,APP_VER="1.14.1";
+const SCHEMA=3,APP_VER="1.14.2";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9199,7 +9199,7 @@ function recipeFromPage(d,url){
 const NONPROD=/^(cumulus|bonus|\+\d|rabatt|depot|gutschein|pfand|aktion)/i;
 const SNACKS=/cola|kola|pepsi|nektar|saft|orangina|monster|vitamin well|somersby|rivella|eistee|\btee\b|tetley|bier|wein|prosecco|sirup|truffes|schoko|chips|dessert|profiterol|waffel|rollen|glace|milch-schnitte|riegel|fruchtbar|carpisun|plastiksack|tragtasche|holle|hipp|onigiri|gusto|sushi|sandwich|kaugummi|bonbon|gummi|biscuit|keks|cake|törtli|kugel/i;
 const NONFOOD=/rascals|milette|haushaltpap|duracell|batterie|ballon|girlande|leimpistole|backpapier|\btabs?\b|supreme tab|soft comfort|pads?\b|einlagen|windel|pampers|zewa|kerze|folie|beutel|schwamm|putz|spül|wasch|zahn|shampoo|dusch|deo|taschent|feuchtt|wc-|lappen|kehricht|blumen|karte\b|geschenk|recycling/i;
-const RBAD=/\bdip\b|saft|chips|schnitte|weggli|gipfel|sandwich|baguette|glace|riegel|drink|sirup|soda|nektar|cola|kola|waffel|biscuit|keks|truffes|onigiri|sticks|frog|\bcat\b|puppy|bird|brei|hipp|holle|pizza|gusto|profiterol|surimi|rösti|knoblauchgurken|chips|müesli|riegel|bar\b|smoothie|tee\b|eistee|joghurt drink/i;
+const RBAD=/cream soda|\bsoda\b|bundzwiebel|frühlingszwiebel|fruehlingszwiebel|\bbrei\b|quetsch|baby|\bpur\b|\bdip\b|saft|chips|schnitte|weggli|gipfel|sandwich|baguette|glace|riegel|drink|sirup|soda|nektar|cola|kola|waffel|biscuit|keks|truffes|onigiri|sticks|frog|\bcat\b|puppy|bird|brei|hipp|holle|pizza|gusto|profiterol|surimi|rösti|knoblauchgurken|chips|müesli|riegel|bar\b|smoothie|tee\b|eistee|joghurt drink/i;
 const BRANDS=/\b(mclass|m-class|mbud|m-budget|ips|ip suisse|extra|sélec|selec|sélection|alnatura|bio|asc|msc|aha!?|migros|valflora|condy|emilio|alfredo|riomare|floralp|farmer'?s best|anna'?s best|m-classic|daily|naturaplan|terrasuisse|frey|léger|leger)\b/gi;
 function normArt(a){return a.toLowerCase().replace(/kart\./g,"kartoffel ").replace(BRANDS," ").replace(/\b\d+(?:[.,]\d+)?\s?(g|kg|l|ml|cl|dl|x\d+|stück|st)\b/g," ").replace(/[^a-zäöüéèàç ]/g," ").replace(/\s+/g," ").trim()}
 function parseReceipts(text){
@@ -9250,28 +9250,28 @@ function parseReceiptPdfLines(L){
   if(!date){const n=new Date();date=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`}const rows=[];
   for(const raw of L.slice(ti+1)){const l=raw.trim();if(/^-{5,}/.test(l)||/^(Total|Sie sparen|Summe)\b/i.test(l))break;
     const m=l.match(/^(.*?\S)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+\.\d\d)\s+(?:(-?\d+\.\d\d)\s+)?(-?\d+\.\d\d)(?:\s+\d+)?$/);
-    if(!m)continue;rows.push([date,m[1].trim(),parseFloat(m[2])||1,m[4]?Math.abs(parseFloat(m[4])):0,parseFloat(m[5]),filiale,bon||date])}
+    if(!m)continue;rows.push([date,m[1].trim(),parseFloat(m[2])||1,m[4]?Math.abs(parseFloat(m[4])):0,parseFloat(m[5]),filiale,bon||date,parseFloat(m[3])])}
   return rows.length?rows:null}
 function parseReceiptText(t){return parseReceiptPdfLines(String(t).replace(/\u00a0/g," ").split(/\r?\n/))}
 async function parseReceiptPdf(buf){return parseReceiptPdfLines(await pdfLines(buf))}
 function importReceipts(rows,byTxn){ // CSV: заменяет строки за тот же период; PDF/текст: заменяет тот же чек
   if(byTxn){const tx=new Set(rows.map(r=>r[0]+"|"+r[6]));const lo=rows.reduce((m,r)=>r[0]<m?r[0]:m,"9999"),hi=rows.reduce((m,r)=>r[0]>m?r[0]:m,"0000");
-    S.rcpt=(S.rcpt||[]).filter(r=>!tx.has(r[0]+"|"+r[6])).concat(rows).sort((a,b)=>a[0]<b[0]?-1:1);save();return {lo,hi,n:rows.length}}
+    S.rcpt=(S.rcpt||[]).filter(r=>!tx.has(r[0]+"|"+r[6])).concat(rows).sort((a,b)=>a[0]<b[0]?-1:1);save();return {lo,hi,n:rows.length,arts:[...new Set(rows.map(r=>r[1]))]}}
   const lo=rows.reduce((m,r)=>r[0]<m?r[0]:m,"9999"),hi=rows.reduce((m,r)=>r[0]>m?r[0]:m,"0000");
-  S.rcpt=(S.rcpt||[]).filter(r=>r[0]<lo||r[0]>hi).concat(rows).sort((a,b)=>a[0]<b[0]?-1:1);save();return {lo,hi,n:rows.length};
+  S.rcpt=(S.rcpt||[]).filter(r=>r[0]<lo||r[0]>hi).concat(rows).sort((a,b)=>a[0]<b[0]?-1:1);save();return {lo,hi,n:rows.length,arts:[...new Set(rows.map(r=>r[1]))]};
 }
 function rcptStats(){
   const by={};
-  for(const [d,a,q,ak,u] of S.rcpt||[]){if(u<=0||NONPROD.test(a))continue;
+  for(const [d,a,q,ak,u,,,pr] of S.rcpt||[]){if(u<=0||NONPROD.test(a))continue;
     const o=by[a]=by[a]||{a,dates:new Set(),last:"",spent:0};o.dates.add(d);o.spent+=u;
     const w=Math.abs(q-Math.round(q))>1e-6;
-    if(d>=o.last){o.last=d;o.w=w;o.price=(u+ak)/q;o.paid=u/q;o.q=q}}
+    if(d>=o.last){o.last=d;o.w=w;o.price=pr>0?pr:(u+ak)/q;o.paid=u/q;o.q=q}}
   return Object.values(by).map(o=>Object.assign(o,{n:o.dates.size}));
 }
 function aliasKey(a){const l=" "+normArt(a)+" ";let best=null;
   for(const [k,arr] of Object.entries(ALIAS))for(const w of arr){if(w.length<4||!/^[a-zäöüéèç ]+$/.test(w.trim()))continue;if(aHit(l,w)&&(!best||w.length>best[1]))best=[k,w.length]}
   return best&&best[0];}
-function rmatch(o){if(S.rmap[o.a]!==undefined)return {k:S.rmap[o.a]==="-"?null:S.rmap[o.a],sure:true};const k=aliasKey(o.a);return {k,sure:!RBAD.test(o.a)}}
+function rmatch(o){if(S.rmap[o.a]!==undefined)return {k:S.rmap[o.a]==="-"?null:S.rmap[o.a],sure:true};const k=aliasKey(o.a);return {k:RBAD.test(o.a)?null:k,sure:true}}
 function rcptNewPrice(k,o){const c=C[k];if(!c)return null;
   if(o.w){if(c.unit==="g")return o.price*c.pack/1000;if(c.unit==="pcs"&&c.g_per_unit)return o.price*c.pack*c.g_per_unit/1000;return null}
   return o.price}
@@ -9716,7 +9716,7 @@ function pickReceipts(){const inp=document.createElement("input");inp.type="file
       if(rows&&rows.length){if(isPdf){const key=rows[0][0]+"|"+rows[0][6];if(seen.has(key))continue;seen.add(key)}all=all.concat(rows);(isPdf?pdf:csv).push(...rows)}else bad++}
     if(!all.length){toast("Не получилось прочитать чек: нужен PDF-чек или CSV из Migros");return}
     if(bad)toast(`Не прочитано файлов: ${bad}`);
-    let info=null;if(csv.length)info=importReceipts(csv);if(pdf.length){const i2=importReceipts(pdf,true);info=info?{lo:info.lo<i2.lo?info.lo:i2.lo,hi:info.hi>i2.hi?info.hi:i2.hi,n:info.n+i2.n}:i2}
+    let info=null;if(csv.length)info=importReceipts(csv);if(pdf.length){const i2=importReceipts(pdf,true);info=info?{lo:info.lo<i2.lo?info.lo:i2.lo,hi:info.hi>i2.hi?info.hi:i2.hi,n:info.n+i2.n,arts:info.arts.concat(i2.arts)}:i2}
     openReceiptReview(info)};inp.click()}
 function pasteReceipt(){
   openM(`<div class="dlgpad"><div class="dlghead"><h2>📋 Текст чека</h2><button class="close" onclick="closeM()">×</button></div>
@@ -9730,7 +9730,7 @@ function doPasteReceipt(){const rows=parseReceiptText(document.getElementById("r
   closeM();setTimeout(()=>openReceiptReview(importReceipts(rows,true)),200)}
 let RV=null,RVALL=false,RVINFO=null;
 function openReceiptReview(info){if(info!==undefined)RVINFO=info;info=RVINFO;
-  const st=rcptStats();const upd=[],add=[];
+  const only=info&&info.arts?new Set(info.arts):null;const st=rcptStats().filter(o=>!only||only.has(o.a));const upd=[],add=[];
   for(const o of st){if(NONFOOD.test(o.a))continue;const m=rmatch(o);
     if(m.k&&C[m.k]){const np=rcptNewPrice(m.k,o);if(np==null)continue;const old=price(m.k);const ratio=np/old;
       const packOk=o.w||C[m.k].unit!=="pcs"||C[m.k].pack===1;
@@ -9739,7 +9739,7 @@ function openReceiptReview(info){if(info!==undefined)RVINFO=info;info=RVINFO;
   // по одному лучшему чеку на продукт каталога (самому свежему)
   const best={};for(const u of upd){const b=best[u.k];if(!b||u.o.last>b.o.last||(u.o.last===b.o.last&&u.o.n>b.o.n))best[u.k]=u}
   RV={upd:Object.values(best).filter(u=>Math.abs(u.np-u.old)>=0.05).sort((a,b)=>b.on-a.on||C[a.k].name.localeCompare(C[b.k].name)),add:add.sort((a,b)=>b.o.n-a.o.n||a.o.a.localeCompare(b.o.a))};
-  const row=(u,i)=>`<label class="rv ${u.odd?"odd":""}"><input type="checkbox" data-u="${i}" ${u.on?"checked":""}><span class="emo">${C[u.k].emoji}</span><div class="n"><b>${esc(C[u.k].name)}</b><div class="m">🧾 ${esc(u.o.a)} · ${u.o.last.split("-").reverse().join(".")}${u.o.w?` · ${chf(u.o.price)}/кг`:""}${u.odd?" · ⚠️ сильно отличается, возможно другой товар или упаковка":u.pk?` · в каталоге упаковка «${esc(C[u.k].pack_label)}», проверьте`:""}</div></div><span class="muted">${chf(u.old)}</span><span>→</span><b class="${u.np<u.old?"green":"red"}">${chf(u.np)}</b></label>`;
+  const row=(u,i)=>`<label class="rv ${u.odd?"odd":""}"><input type="checkbox" data-u="${i}" ${u.on?"checked":""}><span class="emo">${C[u.k].emoji}</span><div class="n"><b>${esc(C[u.k].name)}</b><div class="m">🧾 ${esc(u.o.a)} · ${u.o.last.split("-").reverse().join(".")}${u.o.w?` · ${chf(u.o.price)}/кг`:""}${u.odd?" · ⚠️ сильно отличается, возможно другой товар или упаковка":u.pk?` · в каталоге упаковка «${esc(C[u.k].pack_label)}», проверьте`:""}</div></div><span class="muted">${chf(u.old)}</span><span>→</span><b class="${u.np<u.old?"green":"red"}">${chf(u.np)}</b><button class="btn small ghost" title="Это другой товар, больше не предлагать" onclick="event.preventDefault();event.stopPropagation();notThis(${i})">не то</button></label>`;
   const row2=(a,i)=>`<label class="rv" data-n="${esc(a.o.a.toLowerCase())}"><input type="checkbox" data-a="${i}" ${a.on?"checked":""}><span class="emo">${AISLE_EMO[guessAisle(a.o.a)]}</span><div class="n"><b>${esc(a.o.a)}</b><div class="m">${guessAisle(a.o.a)} · куплено ${a.o.n} раз · последний раз ${a.o.last.split("-").reverse().join(".")}</div></div><b>${a.o.w?chf(a.o.price)+"/кг":chf(a.o.price)}</b></label>`;
   openM(`<div class="dlgpad"><div class="dlghead"><h2>🧾 Чеки Migros</h2><button class="close" onclick="closeM()">×</button></div>
   <p class="muted">Загружено ${info?info.n+" строк за "+info.lo.split("-").reverse().join(".")+"–"+info.hi.split("-").reverse().join("."):"ранее загруженные чеки"}. Отмечено то, в чём я уверен; сомнительное оставил без галочки, проверьте сами.</p>
@@ -9749,6 +9749,7 @@ function openReceiptReview(info){if(info!==undefined)RVINFO=info;info=RVINFO;
   <p class="muted small">🔁 Товары, которые вы покупаете почти каждую неделю (включая хозяйственные), появятся подсказкой в списке покупок.</p>
   <div class="afgo"><button class="btn" onclick="closeM()">Отмена</button><button class="btn primary" onclick="applyReceipts()">Применить</button></div></div>`,"wide");
 }
+function notThis(i){const u=RV.upd[i];if(!u)return;S.rmap[u.o.a]="-";save();toast(`Больше не сопоставляю «${u.o.a}» с «${C[u.k].name}»`);openReceiptReview()}
 function applyReceipts(){
   let nu=0,na=0;
   document.querySelectorAll("#dlg input[data-u]").forEach(e=>{const u=RV.upd[+e.dataset.u];if(e.checked){S.prices[u.k]=u.np;S.priceSrc[u.k]={a:u.o.a,d:u.o.last};S.rmap[u.o.a]=u.k;nu++}});

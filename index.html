@@ -8941,14 +8941,14 @@ const KEY="family-menu-v1";
 let S=load();if(!S.lang)S.lang=LANG;
 function load(){
   let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},stock:{},got:{},consumed:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
+  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},stock:{},got:{},consumed:{},used:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.19.0";
+const SCHEMA=4,APP_VER="1.19.1";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9426,13 +9426,18 @@ function stockText(k,q){const c=C[k];if(!c)return "";if(c.unit==="pcs"){const g=
 function weekId(dt){const d=new Date(dt||Date.now());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function slotPassed(k){const [d,m]=k.split("-");const now=new Date(),t=(now.getDay()+6)%7;if(+d<t)return true;if(+d>t)return false;
   const [h,mi]=String((S.times||{})[m]||"12:00").split(":").map(Number);return now.getHours()*60+now.getMinutes()>=h*60+mi+60}
-function consumeMeals(){const wk=weekId();S.consumed=S.consumed||{};let ch=false;
-  for(const [k,v] of Object.entries(S.consumed))if(v!==wk){delete S.consumed[k];ch=true}
+function consumeMeals(){const wk=weekId();S.consumed=S.consumed||{};S.used=S.used||{};let ch=false;
+  for(const [k,v] of Object.entries(S.consumed))if(v!==wk){delete S.consumed[k];delete S.used[k];ch=true}
+  // отметку «приготовлено» сняли (или блюдо убрали/заменили) до времени еды: возвращаем списанное
+  for(const k of Object.keys(S.consumed)){const p=S.plan&&S.plan[k];if(slotPassed(k)&&p&&p.r)continue;if(S.cooked[k]&&p&&p.r&&S.used[k]&&S.used[k].r===p.r)continue;
+    const u=S.used[k];if(u&&u.d){S.stock=S.stock||{};for(const [ing,q] of Object.entries(u.d))S.stock[ing]=(S.stock[ing]||0)+q}
+    delete S.consumed[k];delete S.used[k];ch=true}
   for(const [k,p] of Object.entries(S.plan||{})){if(!p||!p.r||!R[p.r]||S.consumed[k]===wk||!(slotPassed(k)||S.cooked[k]))continue;
-    const mult=(p.x2?2:1)*scale();
-    for(const [ing,q] of R[p.r].ingredients)if(S.stock&&S.stock[ing]>0){S.stock[ing]-=q*mult;if(S.stock[ing]<=1e-6)delete S.stock[ing]}
-    if(S.adultAdds&&R[p.r].adultIngs)for(const [ing,q] of R[p.r].adultIngs)if(S.stock&&S.stock[ing]>0){S.stock[ing]-=q*(p.x2?2:1)*S.adults/2;if(S.stock[ing]<=1e-6)delete S.stock[ing]}
-    S.consumed[k]=wk;ch=true}
+    const mult=(p.x2?2:1)*scale();const d={};
+    const take=(ing,q)=>{if(S.stock&&S.stock[ing]>0){const t=Math.min(S.stock[ing],q);S.stock[ing]-=t;d[ing]=(d[ing]||0)+t;if(S.stock[ing]<=1e-6)delete S.stock[ing]}};
+    for(const [ing,q] of R[p.r].ingredients)take(ing,q*mult);
+    if(S.adultAdds&&R[p.r].adultIngs)for(const [ing,q] of R[p.r].adultIngs)take(ing,q*(p.x2?2:1)*S.adults/2);
+    S.consumed[k]=wk;S.used[k]={r:p.r,d};ch=true}
   if(ch)save();return ch}
 
 // ---------- фото пользователя ----------

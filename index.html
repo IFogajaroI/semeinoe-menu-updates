@@ -8891,7 +8891,7 @@ Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.17.1";
+const SCHEMA=4,APP_VER="1.17.2";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9546,7 +9546,7 @@ function openAutofill(){
   <div class="prios">${Object.entries(PRIO).map(([k,p])=>`<button class="prio ${AF.prio.includes(k)?"on":""}" onclick="togglePrio('${k}')"><b>${p.l}</b><span>${p.d}</span></button>`).join("")}</div>
   <div class="exh"><b>🥄 Продукты: реже или совсем убрать</b><span class="muted">${(S.exclude||[]).length+(S.rare||[]).length?`реже: ${(S.rare||[]).length} · исключено: ${(S.exclude||[]).length} · блюд доступно: ${RECIPES.recipes.filter(r=>!r.ingredients.some(([k])=>(S.exclude||[]).includes(k))).length} из ${RECIPES.recipes.length}`:"1 нажатие — «реже» (не больше раза в неделю), 2 — исключить совсем"}</span>
    ${(S.exclude||[]).length+(S.rare||[]).length?`<button class="btn small" onclick="S.exclude=[];S.rare=[];save();openAutofill()">Сбросить</button>`:""}</div>
-  <div class="exlist">${Object.entries(C).filter(([k])=>!["oil","broth_cube","paprika"].includes(k)).sort((a,b)=>(exRank(b[0])-exRank(a[0]))||(AORD.indexOf(a[1].aisle)-AORD.indexOf(b[1].aisle))||a[1].name.localeCompare(b[1].name))
+  <div class="exlist" data-keep="ex">${Object.entries(C).filter(([k])=>!["oil","broth_cube","paprika"].includes(k)).sort((a,b)=>(exRank(b[0])-exRank(a[0]))||(AORD.indexOf(a[1].aisle)-AORD.indexOf(b[1].aisle))||a[1].name.localeCompare(b[1].name))
     .map(([k,c])=>`<button class="ex ${(S.exclude||[]).includes(k)?"on":(S.rare||[]).includes(k)?"rare":""}" onclick="toggleEx('${k}')"><span class="emo">${c.emoji}</span>${esc(c.name)}${(S.rare||[]).includes(k)?' <small>реже</small>':""}</button>`).join("")}</div>
   <div class="afopts">
    <div class="seg"><button class="${AF.mode==="empty"?"on":""}" onclick="AF.mode='empty';openAutofill()">Заполнить только пустые</button><button class="${AF.mode==="all"?"on":""}" onclick="AF.mode='all';openAutofill()">Составить неделю заново</button></div>
@@ -9560,9 +9560,9 @@ function openAutofill(){
   openM(h);
 }
 const AORD=["Овощи и фрукты","Мясо и рыба","Молочное и яйца","Хлеб","Бакалея","Заморозка"];
-const exRank=k=>(S.exclude||[]).includes(k)?2:(S.rare||[]).includes(k)?1:0;
+const exRank=k=>(S.exclude||[]).includes(k)?2:0; // «реже» остаётся на месте, наверх уходят только убранные
 function toggleEx(k){const ex=new Set(S.exclude||[]),ra=new Set(S.rare||[]);
-  if(ex.has(k))ex.delete(k);else if(ra.has(k)){ra.delete(k);ex.add(k)}else ra.add(k);S.exclude=[...ex];S.rare=[...ra];save();const sc=document.getElementById("dlg").scrollTop;const el=document.querySelector(".exlist"),es=el?el.scrollTop:0;openAutofill();document.getElementById("dlg").scrollTop=sc;const e2=document.querySelector(".exlist");if(e2)e2.scrollTop=es}
+  if(ex.has(k))ex.delete(k);else if(ra.has(k)){ra.delete(k);ex.add(k)}else ra.add(k);S.exclude=[...ex];S.rare=[...ra];save();MKEEP=true;openAutofill()}
 function togglePrio(k){
   const i=AF.prio.indexOf(k);if(i>=0)AF.prio.splice(i,1);else{AF.prio.push(k);
     if(k==="nomeat")AF.prio=AF.prio.filter(p=>p!=="meat"&&p!=="fish");
@@ -9655,7 +9655,9 @@ function stepChips(r,step){
   return out;
 }
 var RMUL=1;
+var RCUR=null;
 function openRecipe(id,tab,mul){
+  if((tab||mul!=null)&&RCUR===id)MKEEP=true;RCUR=id;
   if(tab)RTAB=tab;if(mul!=null)RMUL=mul;else if(!tab)RMUL=1;const r=R[id];const m=macros(id);const tot=m.protein*4+m.carbs*4+m.fat*9||1;
   let h=`<div class="hero" style="background:${r.color}"><button class="close" onclick="closeM()">×</button>${plate(id,190)}</div>
   <div class="dlgpad"><h2 class="rt">${esc(r.name)}</h2>
@@ -9881,7 +9883,11 @@ function vSettings(){
 }
 
 // ---------- общее ----------
-function openM(h,cls){const d=document.getElementById("dlg"),m=document.getElementById("modal");clearTimeout(m._t);m.classList.remove("out");const was=m.classList.contains("on");d.className="dlg "+(cls||"")+(was?" swap":"");d.innerHTML=h;m.classList.add("on");d.scrollTop=0}
+var MKEEP=false; // перерисовать открытое окно на месте: без анимации и без прокрутки наверх
+function openM(h,cls){const d=document.getElementById("dlg"),m=document.getElementById("modal");clearTimeout(m._t);m.classList.remove("out");const was=m.classList.contains("on");
+  const keep=MKEEP&&was;MKEEP=false;const st=d.scrollTop,inner=keep?[...d.querySelectorAll("[data-keep]")].map(e=>[e.dataset.keep,e.scrollTop]):[];
+  d.className="dlg "+(cls||"")+(was&&!keep?" swap":"");d.innerHTML=h;m.classList.add("on");
+  if(keep){d.scrollTop=st;for(const [k,t] of inner){const e=d.querySelector(`[data-keep="${k}"]`);if(e)e.scrollTop=t}}else d.scrollTop=0}
 function closeM(){const m=document.getElementById("modal");if(!m.classList.contains("on"))return;if(RM()){m.classList.remove("on");return}m.classList.add("out");clearTimeout(m._t);m._t=setTimeout(()=>m.classList.remove("on","out"),180)}
 function toast(t,canUndo){const e=document.getElementById("toast");e.innerHTML=esc(t)+(canUndo&&UNDO?` <button onclick="undo()">Отменить</button>`:"");e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),canUndo&&UNDO?6000:2200)}
 document.getElementById("modal").onclick=e=>{if(e.target.id==="modal")closeM()};

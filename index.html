@@ -8886,14 +8886,14 @@ const KEY="family-menu-v1";
 let S=load();
 function load(){
   let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},stock:{},got:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
+  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},stock:{},got:{},consumed:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.18.0";
+const SCHEMA=4,APP_VER="1.18.1";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -8977,9 +8977,9 @@ function clearSlot(k){
 
 // расчёт списка покупок
 function shopping(){
-  const need={},other={};
+  const need={},other={},wk=weekId();
   for(const [k,p] of Object.entries(S.plan)){
-    if(!p.r)continue;const r=R[p.r];const mult=(p.x2?2:1)*scale();
+    if(!p.r||(S.consumed||{})[k]===wk)continue;/* уже съели на этой неделе: продукты списаны из запасов */const r=R[p.r];const mult=(p.x2?2:1)*scale();
     for(const [ing,q] of r.ingredients){
       if(!C[ing]){if(String(ing).startsWith("t:")){const t=ing.slice(2);other[t]=other[t]||new Set();other[t].add(r.name)}continue}
       need[ing]=need[ing]||{q:0,rs:new Set()};need[ing].q+=q*mult;need[ing].rs.add(r.name);
@@ -9364,7 +9364,21 @@ for(const [k,c] of Object.entries(S.myItems||{}))if(!ALIAS[k]||!ALIAS[k].length)
 
 // ---------- запасы дома: сколько товара осталось сверх нужного (S.stock[k] в единицах продукта: г, мл или шт) ----------
 function buyUnit(c){if((c.kg&&!c.bag)||c.wv)return {u:"кг",f:c.pack,step:0.1};if(c.unit==="pcs"&&c.pack===1)return {u:"шт",f:1,step:1};return {u:"уп.",f:c.pack,step:1}}
-function stockText(k,q){const c=C[k];if(!c)return "";if(c.unit==="pcs"){const g=q*(c.gw||c.g_per_unit||0);return c.kg&&g?`≈ ${(g/1000).toFixed(1).replace(".",",")} кг (${Math.max(1,Math.round(q))} шт)`:`${Math.round(q*2)/2} шт`}return fmtQty(q,c.unit)}
+function stockText(k,q){const c=C[k];if(!c)return "";if(c.unit==="pcs"){const g=q*(c.gw||c.g_per_unit||0);return c.kg&&g?`≈ ${(g/1000).toFixed(1).replace(".",",")} кг (${Math.max(1,Math.round(q))} шт)`:`${Math.round(q*2)/2} шт`}
+  const n=c.pack>1&&!c.wv?q/c.pack:0;return fmtQty(q,c.unit)+(n?` (${Math.abs(n-Math.round(n))<0.05?Math.round(n):"≈ "+(Math.round(n*10)/10).toString().replace(".",",")} × ${c.pack_label})`:"")}
+
+// неделя (дата понедельника) и списание запасов по прошедшим приёмам пищи
+function weekId(dt){const d=new Date(dt||Date.now());d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function slotPassed(k){const [d,m]=k.split("-");const now=new Date(),t=(now.getDay()+6)%7;if(+d<t)return true;if(+d>t)return false;
+  const [h,mi]=String((S.times||{})[m]||"12:00").split(":").map(Number);return now.getHours()*60+now.getMinutes()>=h*60+mi+60}
+function consumeMeals(){const wk=weekId();S.consumed=S.consumed||{};let ch=false;
+  for(const [k,v] of Object.entries(S.consumed))if(v!==wk){delete S.consumed[k];ch=true}
+  for(const [k,p] of Object.entries(S.plan||{})){if(!p||!p.r||!R[p.r]||S.consumed[k]===wk||!(slotPassed(k)||S.cooked[k]))continue;
+    const mult=(p.x2?2:1)*scale();
+    for(const [ing,q] of R[p.r].ingredients)if(S.stock&&S.stock[ing]>0){S.stock[ing]-=q*mult;if(S.stock[ing]<=1e-6)delete S.stock[ing]}
+    if(S.adultAdds&&R[p.r].adultIngs)for(const [ing,q] of R[p.r].adultIngs)if(S.stock&&S.stock[ing]>0){S.stock[ing]-=q*(p.x2?2:1)*S.adults/2;if(S.stock[ing]<=1e-6)delete S.stock[ing]}
+    S.consumed[k]=wk;ch=true}
+  if(ch)save();return ch}
 
 // ---------- фото пользователя ----------
 const PKEY="family-menu-photos";
@@ -9946,7 +9960,7 @@ function render(){const tabChanged=LAST_TAB!==S.tab;const first=tabChanged?{}:fl
   LAST_TAB=S.tab;flipPlay(first);
   if(!tabChanged)for(const k in S.checked)if(S.checked[k]&&!prevCk[k]){const e=document.querySelector(`#main .li[data-k="${CSS.escape(k)}"]`);if(e)e.classList.add("pop")}
   countUp()}
-function renderInner(){applyTheme();
+function renderInner(){applyTheme();consumeMeals();
   document.querySelectorAll(".side-nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
   const shopOn=!!(S.shop&&S.shop.on);document.body.classList.toggle("shopping",shopOn);
   const v=shopOn?vShop:({plan:vPlan,list:vList,book:vBook,prices:vPrices,settings:vSettings}[S.tab]||vPlan);
@@ -10045,10 +10059,9 @@ function finishShop(){const {items,custom,others}=shopping();const buy=items.fil
   <div class="afgo"><button class="btn" onclick="endShop(true)">📄 Загрузить чек</button><button class="btn primary" onclick="endShop(false)">Готово</button></div></div>`)}
 function endShop(rc){document.querySelectorAll("#dlg input[data-home]").forEach(e=>{if(e.checked)S.pantry[e.dataset.home]=1});
   // запасы: то, что взяли из дома под это меню, списываем; купленное сверх нужного остаётся дома
+  // всё купленное ложится в «Есть дома» целиком; списывается, когда проходит приём пищи (consumeMeals)
   S.stock=S.stock||{};const {items}=shopping();
-  for(const i of items){let st=(S.stock[i.k]||0)-i.fromStock;
-    if(S.checked[i.k]&&!S.pantry[i.k]){const bought=gotAmt(i)*buyUnit(i.c).f;st+=bought-i.q}
-    if(st>1e-6)S.stock[i.k]=Math.round(st*1000)/1000;else delete S.stock[i.k]}
+  for(const i of items)if(S.checked[i.k]&&!S.pantry[i.k]&&!i.home){const bought=gotAmt(i)*buyUnit(i.c).f;if(bought>0){S.stock[i.k]=Math.round(((S.stock[i.k]||0)+bought)*1000)/1000;delete S.checked[i.k]}}
   S.got={};
   S.lastShop={at:Date.now(),plan:S.shop&&S.shop.plan};S.shop=null;save();keepAwake(false);closeM();render();if(rc)setTimeout(pickReceipts,250)}
 if(S.shop&&S.shop.on)keepAwake(true);

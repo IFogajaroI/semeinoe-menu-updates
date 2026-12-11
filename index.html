@@ -172,6 +172,7 @@ body.shopping #main{max-width:760px;margin:0 auto;padding-bottom:120px}
 .afopts{display:flex;flex-direction:column;gap:6px}
 .seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:4px;align-self:flex-start}
 .seg button{border:0;background:none;padding:8px 14px;border-radius:999px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer}
+.rmul{margin:6px 0 10px}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
 .afgo{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .amber{color:#c98a12!important}
@@ -8890,7 +8891,7 @@ Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.17.0";
+const SCHEMA=4,APP_VER="1.17.1";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9439,7 +9440,7 @@ function pickFor(k,cat){
   const canX2=!!nextSlot(+d,m);
   let h=`<div class="dlgpad"><div class="dlghead"><h2>${DAYS[d]} · ${MEALS.find(x=>x[0]===m)[1]}</h2><button class="close" onclick="closeM()">×</button></div>`;
   if(p&&p.r)h+=`<div class="current">${plate(p.r,56)}<div style="flex:1"><div class="t">${esc(R[p.r].name)}</div><div class="muted">сейчас в меню</div></div>
-    <button class="btn" onclick="openRecipe('${p.r}')">📖 Рецепт</button>
+    <button class="btn" onclick="openRecipe('${p.r}',null,${p.x2?2:1})">📖 Рецепт</button>
     <button class="btn" onclick="S.cooked['${k}']=!S.cooked['${k}'];save();closeM();render()">${S.cooked[k]?"Снять отметку":"✓ Приготовлено"}</button></div>`;
   const mlow=MEALS.find(x=>x[0]===m)[1].toLowerCase();
   h+=`<div class="skiprow"><button class="btn small" onclick="snap();clearSlot('${k}');S.plan['${k}']={skip:true,why:'skip'};save();closeM();render();toast('${MEALS.find(x=>x[0]===m)[1]} пропускаем',true)">⏭ Пропустить ${mlow}</button>${isB?`<button class="btn small" onclick="skipMealWeek('${m}')">⏭ Без завтраков всю неделю</button>`:""}<button class="btn small" onclick="snap();clearSlot('${k}');S.plan['${k}']={skip:true};save();closeM();render();toast('Отмечено: едим не дома',true)">🍴 Этот приём — не дома</button><button class="btn small" onclick="skipDay(${d})">🧳 Весь ${DAYS[d]} не дома</button>${p&&!p.r&&!p.left?`<button class="btn small" onclick="snap();clearSlot('${k}');save();closeM();render()">Вернуть в меню</button>`:""}</div>`;
@@ -9461,7 +9462,7 @@ function choose(k,rid){const had=S.plan[k]&&S.plan[k].r;snap();const x=document.
 function todayStrip(){
   if(!S.notify)return "";const d=todayIdx();const now=new Date();const nm=now.getHours()*60+now.getMinutes();
   const items=MEALS.map(([m,ml])=>{const rm=reminderFor(d,m);if(!rm)return "";const past=toMin(S.times[m])<=nm;
-    return `<div class="ts ${past?"past":""}" onclick="openRecipe('${rm.rid}')">${plate(rm.rid,40)}<div><div class="cap">${ml} · ${S.times[m]}</div><div class="t">${esc(R[rm.rid].name)}</div><div class="muted">🔔 ${rm.left?"разогреть":"начать"} в ${rm.at}</div></div></div>`}).join("");
+    return `<div class="ts ${past?"past":""}" onclick="openRecipe('${rm.rid}',null,${S.plan[d+'-'+m]&&S.plan[d+'-'+m].x2&&!rm.left?2:1})">${plate(rm.rid,40)}<div><div class="cap">${ml} · ${S.times[m]}</div><div class="t">${esc(R[rm.rid].name)}</div><div class="muted">🔔 ${rm.left?"разогреть":"начать"} в ${rm.at}</div></div></div>`}).join("");
   return items.trim()?`<div class="today-strip"><div class="cap">Сегодня</div>${items}</div>`:"";
 }
 function roomPanel(){
@@ -9653,11 +9654,12 @@ function stepChips(r,step){
   for(const [k] of r.ingredients){if(!C[k])continue;const n=C[k].name.toLowerCase().split(/[ (]/)[0];const stem=n.slice(0,Math.max(4,n.length-2));if(s.includes(stem))out.push(C[k])}
   return out;
 }
-function openRecipe(id,tab){
-  if(tab)RTAB=tab;const r=R[id];const m=macros(id);const tot=m.protein*4+m.carbs*4+m.fat*9||1;
+var RMUL=1;
+function openRecipe(id,tab,mul){
+  if(tab)RTAB=tab;if(mul!=null)RMUL=mul;else if(!tab)RMUL=1;const r=R[id];const m=macros(id);const tot=m.protein*4+m.carbs*4+m.fat*9||1;
   let h=`<div class="hero" style="background:${r.color}"><button class="close" onclick="closeM()">×</button>${plate(id,190)}</div>
   <div class="dlgpad"><h2 class="rt">${esc(r.name)}</h2>
-  <div class="meta"><span>⏱ ${r.time} мин</span><span>💰 ${chf(recipeCost(id))} на семью${r.ingredients.some(([k])=>!C[k])?" + продукты без цены":""}</span><span>👨‍👩‍👧 ${famLabel()}</span>${r.source?`<a class="src" href="#" onclick="event.preventDefault();openLink('${esc(r.source)}')">${/migusto/.test(r.source)?"🧡 Оригинал на Migusto":"🔗 Источник"} ↗</a>`:""}</div>
+  <div class="meta"><span>⏱ ${r.time} мин</span><span>💰 ${chf(recipeCost(id)*RMUL)} на семью${RMUL>1?" × 2 дня":""}${r.ingredients.some(([k])=>!C[k])?" + продукты без цены":""}</span><span>👨‍👩‍👧 ${famLabel()}</span>${r.source?`<a class="src" href="#" onclick="event.preventDefault();openLink('${esc(r.source)}')">${/migusto/.test(r.source)?"🧡 Оригинал на Migusto":"🔗 Источник"} ↗</a>`:""}</div>
   <div class="acts"><button class="act" onclick="addToPlan('${id}')"><span>📅</span>В меню</button><button class="act" onclick="uploadPhoto('${id}')"><span>📷</span>${PH[id]?"Другое фото":"Своё фото"}</button>
   ${PH[id]?`<button class="act" onclick="delete PH['${id}'];savePhotos();openRecipe('${id}');render()"><span>🗑</span>Убрать фото</button>`:""}<button class="act" onclick="window.print()"><span>🖨</span>Печать</button>${r.mine?`<button class="act" onclick="openEditor('${id}')"><span>✏️</span>Изменить</button><button class="act" onclick="if(confirm('Удалить рецепт «'+R['${id}'].name+'»?')){deleteMyRecipe('${id}');closeM();render()}"><span>🗑</span>Удалить</button>`:""}</div>
   <div class="macro"><div class="mh"><span class="cap green">БЖУ · на взрослую порцию</span><span><b class="kcal">${Math.round(m.kcal)}</b> ккал</span></div>
@@ -9666,10 +9668,11 @@ function openRecipe(id,tab){
   ${r.changes?`<details class="changes"><summary>✏️ Отличается от оригинала Migusto</summary><p>${esc(r.changes)}</p></details>`:""}
   <div class="split2 ${S.kids?"":"nokids"}"><div class="baby">👶 <b>Малышу</b><p>${esc(r.baby)}</p>${r.split?`<p class="muted small">Порцию откладываем после шага ${r.split}, до соли и специй.</p>`:""}</div>
    <div class="adultb">🧑 <b>Взрослым</b><p>${esc(r.adult||"Посолить и поперчить в своей тарелке.")}</p>
-   ${r.adultIngs&&r.adultIngs.length?`<div class="chips">${r.adultIngs.map(([k,q])=>C[k]?`<span class="ichip">${C[k].emoji} ${esc(C[k].name)} · ${fmtQty(q*S.adults/2,C[k].unit)}</span>`:"").join("")}</div>
+   ${r.adultIngs&&r.adultIngs.length?`<div class="chips">${r.adultIngs.map(([k,q])=>C[k]?`<span class="ichip">${C[k].emoji} ${esc(C[k].name)} · ${fmtQty(q*S.adults/2*RMUL,C[k].unit)}</span>`:"").join("")}</div>
    <label class="check small"><input type="checkbox" ${S.adultAdds?"checked":""} onchange="S.adultAdds=this.checked;save();renderBudget();render()"> Добавки взрослым включать в список покупок</label>`:""}</div></div>
+  <div class="seg rmul"><button class="${RMUL===1?"on":""}" onclick="openRecipe('${id}',RTAB,1)">🍽 На один раз</button><button class="${RMUL===2?"on":""}" onclick="openRecipe('${id}',RTAB,2)">🍱 На 2 дня (×2)</button></div>
   <div class="tabs"><button class="${RTAB==="ing"?"on":""}" onclick="openRecipe('${id}','ing')">Ингредиенты</button><button class="${RTAB==="steps"?"on":""}" onclick="openRecipe('${id}','steps')">Приготовление</button></div>`;
-  if(RTAB==="ing")h+=`<div class="ings">`+r.ingredients.map(([k,q])=>C[k]?`<div class="ing">${emoBtn(k,"big")}<b>${fmtQty(q*scale(),C[k].unit)}</b><span>${esc(C[k].name)}${C[k].unit!=="pcs"&&C[k].pack?`<small class="muted ingp">${esc(deName(C[k]))} · ${esc(C[k].pack_label)}${q*scale()>C[k].pack*1.05?` · нужно ${Math.ceil(q*scale()/C[k].pack-1e-6)} уп.`:""}</small>`:""}</span></div>`:`<div class="ing"><span class="emo big">🛍️</span><b></b><span>${esc(String(k).slice(2))}</span></div>`).join("")+`</div>`;
+  if(RTAB==="ing")h+=`<div class="ings">`+r.ingredients.map(([k,q])=>C[k]?`<div class="ing">${emoBtn(k,"big")}<b>${fmtQty(q*scale()*RMUL,C[k].unit)}</b><span>${esc(C[k].name)}${C[k].unit!=="pcs"&&C[k].pack?`<small class="muted ingp">${esc(deName(C[k]))} · ${esc(C[k].pack_label)}${q*scale()*RMUL>C[k].pack*1.05?` · нужно ${Math.ceil(q*scale()*RMUL/C[k].pack-1e-6)} уп.`:""}</small>`:""}</span></div>`:`<div class="ing"><span class="emo big">🛍️</span><b></b><span>${esc(String(k).slice(2))}</span></div>`).join("")+`</div>`;
   else if(!r.steps.length)h+=`<p class="muted">Шаги не указаны.${r.source?" Откройте источник по ссылке выше.":""}</p>`;
   else h+=`<div class="steps">`+r.steps.map((s,i)=>`<div class="step"><span class="num">${i+1}</span><div><p>${esc(s)}</p><div class="chips">${stepChips(r,s).map(c=>`<span class="ichip">${c.emoji} ${esc(c.name)}</span>`).join("")}</div></div></div>`+(r.split===i+1&&i+1<r.steps.length?`<div class="splitmark">👶 Здесь отложите порцию малышу: дальше соль, специи и добавки только для взрослых</div>`:"")).join("")+(r.adult?`<div class="splitmark adult">🧑 Взрослым в тарелку: ${esc(r.adult)}</div>`:"")+`</div>`;
   openM(h+`</div>`,"wide");

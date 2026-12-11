@@ -101,6 +101,19 @@ main{flex:1;padding:28px 36px 60px;min-width:0}
 .tabs button.on{color:var(--ink);border-color:var(--lime)}
 .ings{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
 .ing{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prep{margin:4px 0 14px;font-size:13px}
+body.shopping aside,body.shopping .side-nav,body.shopping #budgetBox{display:none!important}
+body.shopping #main{max-width:760px;margin:0 auto;padding-bottom:120px}
+.shophead{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bg);padding:10px 0}
+.shophead .sh-t{flex:1;display:flex;flex-direction:column;align-items:center;font-size:17px;line-height:1.2}.shophead .sh-t span{font-size:12px}
+.sa{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lime);margin:18px 4px 6px}
+.sli{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px;margin-bottom:8px;box-shadow:var(--sh);cursor:pointer;min-height:64px;-webkit-tap-highlight-color:transparent}
+.sli .box{width:30px;height:30px;border-radius:9px;font-size:18px}.sli .emo{width:52px;height:52px;font-size:30px;border-radius:14px;background:var(--soft);display:flex;align-items:center;justify-content:center;flex:none}
+.sli .n{flex:1;min-width:0}.sli .t{font-size:16px;font-weight:600}.sli .t .qty{display:block;font-weight:700;color:var(--green);font-size:15px}.sli .m{font-size:12px;color:var(--mute)}
+.sli .p{font-weight:700;white-space:nowrap}.sli.done{opacity:.5}.sli.done .t{text-decoration:line-through}
+.shopfoot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;gap:10px;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+.shopfoot>div{text-align:center}.shopfoot .cap{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}.shopfoot b{font-size:18px}
+.mvph img{max-width:160px;max-height:120px;border-radius:10px;margin-top:6px;object-fit:cover}
 .vsel{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:150px;margin-left:8px}
 .vadd{border-style:dashed!important;cursor:pointer;justify-content:center;text-align:center}.vadd .vimg{font-size:34px}.vmine{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
 .mvf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);margin-bottom:10px}.mvf input,.mvf select{font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.mvrow{display:flex;gap:10px;flex-wrap:wrap}.mvrow label{flex:1;min-width:110px}
@@ -8877,7 +8890,7 @@ Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.16.1";
+const SCHEMA=4,APP_VER="1.17.0";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9568,8 +9581,8 @@ function vList(){
   const by={};buy.forEach(i=>(by[i.c.aisle]=by[i.c.aisle]||[]).push(i));
   const order=["Овощи и фрукты","Мясо и рыба","Молочное и яйца","Хлеб","Бакалея","Заморозка"];
   let h=`<div class="pagehead"><div><h2>Список покупок</h2><p class="muted">${esc(S.store)} · ${nAll} позиций · куплено ${got} из ${nAll}</p></div>
-   <div class="actions"><button class="btn primary" onclick="openQR()">📱 На телефон</button><button class="btn" onclick="copyList()">📋 Скопировать</button><button class="btn" onclick="window.print()">🖨 Печать</button><button class="btn" onclick="S.checked={};save();render()">Сбросить отметки</button></div></div>
-   <div class="bar thin"><i style="width:${nAll?got/nAll*100:0}%"></i></div><div class="listwrap"><div>`;
+   <div class="actions"><button class="btn primary shopgo" onclick="startShop()">🛒 Начать покупки</button><button class="btn" onclick="openQR()">📱 На телефон</button><button class="btn" onclick="copyList()">📋 Скопировать</button><button class="btn" onclick="window.print()">🖨 Печать</button><button class="btn" onclick="S.checked={};save();render()">Сбросить отметки</button></div></div>
+   <div class="bar thin"><i style="width:${nAll?got/nAll*100:0}%"></i></div>${S.shop?"":`<p class="prep muted noprint">🧭 Подготовка: отметьте 🏠 то, что уже есть дома, и нажмите на картинку продукта, чтобы выбрать конкретный товар. Потом «🛒 Начать покупки».</p>`}<div class="listwrap"><div>`;
   for(const a of order){if(!by[a])continue;const sum=by[a].reduce((s,i)=>s+i.cost,0);
     h+=`<div class="card"><div class="ah"><span>${AISLE_ICON[a]} ${a}</span><span class="muted">${by[a].length} · ${chf(sum)}</span></div>`;
     for(const i of by[a].sort((x,y)=>(S.checked[x.k]?1:0)-(S.checked[y.k]?1:0)||x.c.name.localeCompare(y.c.name))){
@@ -9907,7 +9920,7 @@ function flipPlay(first){if(RM())return;document.querySelectorAll("#main .li[dat
 function countUp(){document.querySelectorAll("[data-num]").forEach(e=>{const k=e.dataset.num,to=parseFloat(e.textContent.replace(/[^0-9.]/g,""))||0,from=NUMS[k];NUMS[k]=to;if(from==null||from===to||RM())return;const t0=performance.now(),D=520;const f=n=>{const p=Math.min(1,(n-t0)/D),q=1-Math.pow(1-p,3);e.textContent=chf(from+(to-from)*q);if(p<1)requestAnimationFrame(f);else e.textContent=chf(to)};requestAnimationFrame(f);e.classList.remove("bump");void e.offsetWidth;e.classList.add("bump")})}
 function render(){const tabChanged=LAST_TAB!==S.tab;const first=tabChanged?{}:flipFirst();const prevCk=LAST_CK;LAST_CK=Object.assign({},S.checked);
   renderInner();
-  const ng=updBanner()+backupNag();if(ng)document.getElementById("main").insertAdjacentHTML("afterbegin",ng);
+  const ng=S.shop&&S.shop.on?"":updBanner()+backupNag();if(ng)document.getElementById("main").insertAdjacentHTML("afterbegin",ng);
   const mn=document.getElementById("main");
   if(tabChanged&&!RM()){mn.classList.remove("enter");void mn.offsetWidth;mn.classList.add("enter");clearTimeout(mn._t);mn._t=setTimeout(()=>mn.classList.remove("enter"),900);if(LAST_TAB!==null)window.scrollTo({top:0})}
   LAST_TAB=S.tab;flipPlay(first);
@@ -9915,7 +9928,8 @@ function render(){const tabChanged=LAST_TAB!==S.tab;const first=tabChanged?{}:fl
   countUp()}
 function renderInner(){applyTheme();
   document.querySelectorAll(".side-nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
-  const v={plan:vPlan,list:vList,book:vBook,prices:vPrices,settings:vSettings}[S.tab]||vPlan;
+  const shopOn=!!(S.shop&&S.shop.on);document.body.classList.toggle("shopping",shopOn);
+  const v=shopOn?vShop:({plan:vPlan,list:vList,book:vBook,prices:vPrices,settings:vSettings}[S.tab]||vPlan);
   document.getElementById("main").innerHTML=v();renderBudget();
   const sub=document.getElementById("storeSub");if(sub)sub.textContent="покупки в "+S.store;
   const a=document.getElementById("auto");if(a&&window.desktop)window.desktop.getAutostart().then(v=>a.checked=v);
@@ -9936,7 +9950,7 @@ async function manualUpdate(b){const m=document.getElementById("updmsg");b.disab
 if(window.desktop&&window.desktop.onUpdate)window.desktop.onUpdate(i=>{UPD=i;render()});
 
 // ---------- свой вариант товара ----------
-function myVariantForm(k){const c=C[k];const st=rcptStats().sort((a,b)=>b.last<a.last?-1:1);
+function myVariantForm(k){MVPH=null;const c=C[k];const st=rcptStats().sort((a,b)=>b.last<a.last?-1:1);
   openM(`<div class="dlgpad"><div class="dlghead"><h2>${c.emoji} ${esc(c.name)}: свой вариант</h2><button class="close" onclick="closeM()">×</button></div>
   <p class="muted">Добавьте товар, который вы покупаете. Он появится среди вариантов, и список покупок будет считать по нему. Начните вводить название: подскажу из ваших чеков.</p>
   <form class="mvf" onsubmit="event.preventDefault();saveMyVariant('${k}',this)">
@@ -9945,6 +9959,7 @@ function myVariantForm(k){const c=C[k];const st=rcptStats().sort((a,b)=>b.last<a
     <div class="mvrow"><label>Упаковка<input name="amt" type="number" step="any" min="0" placeholder="500"></label>
     <label>&nbsp;<select name="u" onchange="mvU(this.form)"><option value="g">г</option><option value="ml">мл</option><option value="pcs">шт</option><option value="w">на вес (цена за кг)</option></select></label>
     <label><span class="mvpl">Цена, CHF</span><input name="p" type="number" step="0.05" min="0" required placeholder="2.20"></label></div>
+    <label class="mvph">Фото (необязательно)<input name="ph" type="file" accept="image/*" capture="environment" onchange="mvPhoto(this)"><img id="mvimg" alt="" hidden></label>
     <p id="mvmsg" class="muted small"></p>
     <div class="afgo"><button type="button" class="btn" onclick="openVariants('${k}')">Назад</button><button class="btn primary">Добавить и выбрать</button></div></form></div>`);
   const u=document.querySelector(".mvf select");if(u)u.value=c.unit==="ml"?"ml":c.unit==="pcs"?"pcs":"g";
@@ -9955,13 +9970,63 @@ function mvFill(f){const o=rcptStats().find(x=>x.a===f.n.value);if(!o)return;
   else{f.p.value=o.price.toFixed(2);const m=o.a.match(/(\d+(?:[.,]\d+)?)\s?(kg|g|ml|cl|dl|l)\b/i);
     if(m){const v=parseFloat(m[1].replace(",","."));const u=m[2].toLowerCase();const mul={kg:1000,g:1,ml:1,cl:10,dl:100,l:1000}[u];f.amt.value=Math.round(v*mul);f.u.value=/l$/.test(u)?"ml":"g"}}
   mvU(f);document.getElementById("mvmsg").textContent=`Из чека от ${o.last.split("-").reverse().join(".")}: ${chf(o.price)}${o.w?"/кг":""}.${o.w?"":" Проверьте вес упаковки."}`}
+let MVPH=null;
+async function mvPhoto(inp){const f=inp.files[0];if(!f)return;try{MVPH=await shrinkPhoto(f);const im=document.getElementById("mvimg");im.src=MVPH;im.hidden=false}catch(e){toast("Не удалось открыть фото")}}
 function saveMyVariant(k,f){const c=C[k];const n=f.n.value.trim(),p=parseFloat(f.p.value),u=f.u.value,amt=parseFloat(f.amt.value);
   if(!n||!(p>0))return;let v;
   if(u==="w")v={n,l:"на вес",p,w:1};
   else{if(!(amt>0)){document.getElementById("mvmsg").textContent="Укажите размер упаковки.";return}
     if(u==="pcs")v={n,l:`${amt} шт`,p,pcs:amt};else v={n,l:`${amt} ${u==="ml"?"мл":"г"}`,p,g:amt};
     if(c.unit==="pcs"&&v.g&&!c.kg)v.pcs=Math.max(1,Math.round(amt/(c.g_per_unit||amt)))}
+  if(MVPH){v.src=MVPH;MVPH=null}
   addMyVariant(k,v);closeM();render();toast(`Добавлено и выбрано: ${n}`)}
+
+// ---------- режим «В магазине» (как навигатор после построения маршрута) ----------
+let WAKE=null;
+async function keepAwake(on){try{if(on&&navigator.wakeLock&&!WAKE){WAKE=await navigator.wakeLock.request("screen");WAKE.addEventListener("release",()=>WAKE=null)}else if(!on&&WAKE){await WAKE.release();WAKE=null}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.shop&&S.shop.on)keepAwake(true)});
+function startShop(){const sh=shopping();S.shop={on:true,at:Date.now(),plan:r2(sh.items.filter(i=>!i.home).reduce((s,i)=>s+i.cost,0)+sh.custom.reduce((s,c)=>s+c.price,0))};
+  S.tab="list";save();keepAwake(true);window.scrollTo(0,0);render()}
+function pauseShop(){S.shop.on=false;save();keepAwake(false);render()}
+function shopTap(k){S.checked[k]=!S.checked[k];save();if(navigator.vibrate&&S.checked[k])navigator.vibrate(15);render()}
+function vShop(){const {items,others,custom}=shopping();
+  const buy=items.filter(i=>!i.home),ot=others.filter(o=>!o.home);
+  const all=buy.length+custom.length+ot.length,got=buy.filter(i=>S.checked[i.k]).length+custom.filter(c=>S.checked[c.k]).length+ot.filter(o=>S.checked[o.k]).length;
+  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
+  const left=buy.filter(i=>!S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>!S.checked[c.k]).reduce((s,c)=>s+c.price,0);
+  const order=["Овощи и фрукты","Мясо и рыба","Молочное и яйца","Хлеб","Бакалея","Заморозка"];const by={};buy.forEach(i=>(by[i.c.aisle]=by[i.c.aisle]||[]).push(i));
+  const qtyTxt=i=>((i.c.kg&&!i.c.bag)||i.c.wv)?`≈ ${String(i.packs).replace(".",",")} кг`:`${i.packs} × ${i.c.pack_label}`;
+  let h=`<div class="shophead"><button class="btn small ghost" onclick="pauseShop()">← Подготовка</button><div class="sh-t"><b>🛒 В магазине</b><span class="muted">${got} из ${all}</span></div><button class="btn small primary" onclick="finishShop()">Завершить</button></div>
+  <div class="bar thin"><i style="width:${all?got/all*100:0}%"></i></div>`;
+  const row=i=>{const ck=!!S.checked[i.k];return `<div class="sli ${ck?"done":""}" data-k="${i.k}" onclick="shopTap('${i.k}')"><span class="box">${ck?"✓":""}</span>${emoBtn(i.k)}
+    <div class="n"><div class="t">${esc(i.c.name)} <b class="qty">${qtyTxt(i)}</b></div><div class="m">${esc(i.c.migros)}${i.c.kg||i.c.wv?"":" · "+esc(fmtQty(i.q,i.c.unit))}</div></div>
+    <div class="p">${chf(i.cost)}</div><button class="btn small ghost" title="Взял другой товар" onclick="event.stopPropagation();openVariants('${i.k}')">⇄</button></div>`};
+  const rest=[],done=[];
+  for(const a of order){if(!by[a])continue;const todo=by[a].filter(i=>!S.checked[i.k]).sort((x,y)=>x.c.name.localeCompare(y.c.name));
+    if(todo.length)rest.push(`<div class="sa">${AISLE_ICON[a]} ${a}</div>`+todo.map(row).join(""));done.push(...by[a].filter(i=>S.checked[i.k]))}
+  const cu=c=>{const ck=!!S.checked[c.k];return `<div class="sli ${ck?"done":""}" data-k="${esc(c.k)}" onclick="shopTap('${esc(c.k)}')"><span class="box">${ck?"✓":""}</span><span class="emo">🛍️</span><div class="n"><div class="t">${esc(c.t)}</div></div><div class="p">${c.price?chf(c.price):""}</div></div>`};
+  const ex=custom.filter(c=>!S.checked[c.k]).map(cu).concat(ot.filter(o=>!S.checked[o.k]).map(cu));
+  if(ex.length)rest.push(`<div class="sa">📝 Ещё</div>`+ex.join(""));
+  h+=rest.length?rest.join(""):`<div class="emptystate"><div class="huge">🎉</div><h2>Всё в корзине</h2><p class="muted">Нажмите «Завершить», чтобы подвести итог.</p></div>`;
+  const doneX=custom.filter(c=>S.checked[c.k]).map(cu).concat(ot.filter(o=>S.checked[o.k]).map(cu));
+  if(done.length||doneX.length)h+=`<div class="sa muted">✓ В корзине</div>`+done.map(row).join("")+doneX.join("");
+  h+=`<div class="shopfoot"><div><div class="cap">В корзине</div><b data-num="spent">${chf(spent)}</b></div><div><div class="cap">Осталось взять</div><b>${chf(left)}</b></div><div><div class="cap">План</div><b>${chf(S.shop.plan||0)}</b></div></div>`;
+  return h}
+function finishShop(){const {items,custom,others}=shopping();const buy=items.filter(i=>!i.home);
+  const spent=buy.filter(i=>S.checked[i.k]).reduce((s,i)=>s+i.cost,0)+custom.filter(c=>S.checked[c.k]).reduce((s,c)=>s+c.price,0);
+  const miss=buy.filter(i=>!S.checked[i.k]);const mins=S.shop?Math.round((Date.now()-S.shop.at)/60000):0;
+  openM(`<div class="dlgpad"><div class="dlghead"><h2>🧾 Итог покупок</h2><button class="close" onclick="closeM()">×</button></div>
+  <p>В корзине по ценам приложения: <b>${chf(spent)}</b> из плана ${chf(S.shop&&S.shop.plan||0)}${mins?` · ${mins} мин в магазине`:""}.</p>
+  ${miss.length?`<h3>Не взяли · ${miss.length}</h3><p class="muted small">Отметьте 🏠, если это есть дома. Остальное останется в списке на следующий раз.</p>${miss.map(i=>`<label class="rv"><input type="checkbox" data-home="${i.k}"><span class="emo">${i.c.emoji}</span><div class="n"><b>${esc(i.c.name)}</b><div class="m">${esc(i.c.migros)}</div></div><span class="muted">🏠 есть дома</span></label>`).join("")}`:`<p class="muted">Взяли всё по списку 👍</p>`}
+  <p class="muted small">Загрузите PDF-чек из приложения Migros, чтобы уточнить цены и добавить новые варианты товаров.</p>
+  <div class="afgo"><button class="btn" onclick="endShop(true)">📄 Загрузить чек</button><button class="btn primary" onclick="endShop(false)">Готово</button></div></div>`)}
+function endShop(rc){document.querySelectorAll("#dlg input[data-home]").forEach(e=>{if(e.checked)S.pantry[e.dataset.home]=1});
+  S.lastShop={at:Date.now(),plan:S.shop&&S.shop.plan};S.shop=null;save();keepAwake(false);closeM();render();if(rc)setTimeout(pickReceipts,250)}
+if(S.shop&&S.shop.on)keepAwake(true);
+// фото для своего варианта: уменьшаем до 360 px, чтобы влезало в память браузера
+function shrinkPhoto(file){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);
+  img.onload=()=>{const m=360,sc=Math.min(1,m/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+    cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL("image/jpeg",0.72))};img.onerror=rej;img.src=u})}
 
 </script>
 </body>

@@ -8884,14 +8884,14 @@ const KEY="family-menu-v1";
 let S=load();
 function load(){
   let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
+  return Object.assign({times:{breakfast:"08:00",lunch:"12:30",dinner:"18:30"},notify:true,lead:5,shopDay:5,shopTime:"09:00",shopNotify:true,thawNotify:true,thawTime:"20:00",kcalTarget:0,adultAdds:true,store:"Migros",rcpt:[],rmap:{},myItems:{},priceSrc:{},variant:{},exclude:[],rare:[],custom:[],myRecipes:[],myVariants:{},hideVar:{},notified:{},budget:150,budgetMax:180,extras:{},adults:2,kids:1,plan:{},pantry:{},checked:{},prices:{},cooked:{},tab:"plan"},s);
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 Object.assign(CATALOG.items,S.myItems||{});
 const R=Object.fromEntries(RECIPES.recipes.map(r=>[r.id,r]));
 for(const r of S.myRecipes||[]){RECIPES.recipes.push(r);R[r.id]=r}
 // ---------- формат данных и совместимость с будущими версиями ----------
-const SCHEMA=4,APP_VER="1.17.2";
+const SCHEMA=4,APP_VER="1.17.3";
 // v1.13: консервы и упаковки считаются в граммах/мл, а не в штуках (банки бывают разного веса)
 const TO_GRAMS={tuna_can:120,chopped_tomatoes:400,chickpeas:245,coconut_milk:400,mozzarella:125,pizza_dough:260,broth_cube:10,paprika:5,dill:20};
 // Правило: поля только добавляются, старые не переименовываются и не удаляются; при изменении формата растёт SCHEMA и сюда добавляется шаг миграции.
@@ -9689,13 +9689,14 @@ function openVariants(k){const c=C[k];
   const per=v=>{const pk=vPack(c,v);return c.unit==="pcs"?`${pk} шт`:fmtQty(pk,c.unit)};
   openM(`<div class="dlgpad"><div class="dlghead"><h2>${c.emoji} ${esc(c.name)}: какой товар брать</h2><button class="close" onclick="closeM()">×</button></div>
   <p class="muted">Цены и фото с сайта migros.ch на ${esc(CATALOG.variants_date||"")}. Выбранный товар попадёт в список покупок, цена и количество упаковок пересчитаются.${!sel?" Сейчас в списке: "+esc(c.migros)+" · "+esc(c.pack_label)+" · "+chf(price(k))+".":""}</p>
-  <div class="vgrid">${c.variants.map(v=>`<div class="vcard ${v.id===sel?"on":""}" onclick="setVariant('${k}','${v.id}');closeM();render();toast('Выбрано: ${esc(v.n).replace(/'/g,"")}')">
+  <div class="vgrid">${c.variants.filter(v=>!(S.hideVar&&S.hideVar[k]||[]).includes(v.id)||v.id===sel).map(v=>`<div class="vcard ${v.id===sel?"on":""}" onclick="setVariant('${k}','${v.id}');closeM();render();toast('Выбрано: ${esc(v.n).replace(/'/g,"")}')">
     <div class="vimg">${v.src||v.img?`<img src="${v.src||IMGL+v.img+"/p.jpg"}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${c.emoji}'))">`:c.emoji}</div>
     <div class="vn">${esc(v.n)}</div><div class="muted small">${esc(v.l)}${v.u?" · "+esc(v.u):""}</div>
     <div class="vp"><b>${chf(v.p)}${v.w?"/кг":""}</b>${c.kg&&v.g&&v.g!==1000?` <span class="muted small">(${chf(kgPrice(v))}/кг)</span>`:""}${v.id===sel?'<span class="pill green">в списке</span>':""}</div>
     ${v.w?`<div class="muted small">на вес, в список по весу</div>`:c.kg&&v.g&&v.g!==1000?`<div class="muted small">фасовка: в список целыми пакетами</div>`:c.kg?`<div class="muted small">в список: по весу, ≈ ${Math.round(c.gw)} г за штуку</div>`:`<div class="muted small">≈ ${per(v)} в упаковке</div>`}
-    ${v.mine?`<div class="vmine"><span class="pill blue">ваш вариант</span><button class="btn small ghost" onclick="event.stopPropagation();if(confirm('Удалить вариант «${esc(v.n).replace(/'/g,"")}»?')){removeMyVariant('${k}','${v.id}');openVariants('${k}');render()}">Удалить</button></div>`:v.id==="base"?"":`<a class="plink" onclick="event.stopPropagation();openLink('${PURL}${v.id}')">Открыть на migros.ch ↗</a>`}</div>`).join("")}
+    ${v.mine?`<div class="vmine"><span class="pill blue">ваш вариант</span><button class="btn small ghost" onclick="event.stopPropagation();if(confirm('Удалить вариант «${esc(v.n).replace(/'/g,"")}»?')){removeMyVariant('${k}','${v.id}');MKEEP=true;openVariants('${k}');render()}">Удалить</button></div>`:v.id==="base"?"":`<div class="vmine"><a class="plink" onclick="event.stopPropagation();openLink('${PURL}${v.id}')">migros.ch ↗</a>${v.id===sel?"":`<button class="btn small ghost" title="Убрать из вариантов" onclick="event.stopPropagation();hideVariant('${k}','${v.id}')">Убрать</button>`}</div>`}</div>`).join("")}
     <div class="vcard vadd" onclick="myVariantForm('${k}')"><div class="vimg">➕</div><div class="vn">Свой вариант</div><div class="muted small">то, что вы реально покупаете: название, упаковка, цена</div></div></div>
+  ${(S.hideVar&&S.hideVar[k]||[]).length?`<p class="muted small">Скрыто вариантов: ${S.hideVar[k].length}. <a href="#" onclick="event.preventDefault();delete S.hideVar['${k}'];save();MKEEP=true;openVariants('${k}')">Показать снова</a></p>`:""}
   <div class="afgo">${S.variant&&S.variant[k]?`<button class="btn" onclick="setVariant('${k}',null);closeM();render()">Вернуть как было</button>`:""}<button class="btn primary" onclick="closeM()">Готово</button></div></div>`)}
 function openLink(u){if(!/^https?:\/\//.test(u))return;if(window.desktop&&window.desktop.openExternal)window.desktop.openExternal(u);else window.open(u,"_blank","noopener")}
 // ---------- свои рецепты: импорт и редактор ----------
@@ -9959,6 +9960,7 @@ async function manualUpdate(b){const m=document.getElementById("updmsg");b.disab
 if(window.desktop&&window.desktop.onUpdate)window.desktop.onUpdate(i=>{UPD=i;render()});
 
 // ---------- свой вариант товара ----------
+function hideVariant(k,id){S.hideVar=S.hideVar||{};const a=S.hideVar[k]=S.hideVar[k]||[];if(!a.includes(id))a.push(id);save();MKEEP=true;openVariants(k);toast("Вариант убран. Вернуть можно внизу окна")}
 function myVariantForm(k){MVPH=null;const c=C[k];const st=rcptStats().sort((a,b)=>b.last<a.last?-1:1);
   openM(`<div class="dlgpad"><div class="dlghead"><h2>${c.emoji} ${esc(c.name)}: свой вариант</h2><button class="close" onclick="closeM()">×</button></div>
   <p class="muted">Добавьте товар, который вы покупаете. Он появится среди вариантов, и список покупок будет считать по нему. Начните вводить название: подскажу из ваших чеков.</p>
